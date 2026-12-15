@@ -1,0 +1,88 @@
+server:
+  port: 8080
+
+spring:
+  # 默认激活 local profile：本地覆盖配置（数据库密码、AI Key 等）写在
+  # application-local.yml 里，该文件已被 .gitignore 忽略，不会进仓库（计划书 17.11）。
+  # 该文件不存在时 Spring 会直接跳过，不影响启动。
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:campus_second_hand}?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
+    username: ${DB_USERNAME:root}
+    # 密码不再带默认值：只从环境变量或 application-local.yml（已 gitignore）读取。
+    # 仓库里不出现任何明文凭据（计划书 17.11），本地开发依赖默认激活的 local profile。
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 25MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    # SQL 日志默认关闭：实测启用 StdOutImpl 时，50 并发下吞吐从 167/s 掉到 75/s、
+    # 平均延迟从 9ms 升到 414ms（每条 SQL 都同步写标准输出）。
+    # 需要排查 SQL 时用环境变量临时打开：
+    #   MYBATIS_LOG_IMPL=org.apache.ibatis.logging.stdout.StdOutImpl
+    log-impl: ${MYBATIS_LOG_IMPL:org.apache.ibatis.logging.nologging.NoLoggingImpl}
+  global-config:
+    db-config:
+      id-type: auto
+
+# 敏感配置一律走环境变量占位（计划书 17.11：数据库密码、JWT 密钥不得提交 Git）。
+# 这里刻意不写默认值：一旦带上默认值就等于把凭据提交进仓库。
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:86400000}
+
+upload:
+  path: ${UPLOAD_PATH:uploads/}
+  allowed-types: jpg,jpeg,png,webp
+  max-count: 5
+
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+# 交易侧的时间规则（惰性推进，不依赖定时任务）
+platform:
+  # AI 辅助（SRS 21 / 计划书阶段 13）：Key 只能来自环境变量或 application-local.yml，
+  # 留空即视为未启用，AI 接口会返回友好提示，正常业务流程不受影响
+  ai:
+    enabled: ${AI_ENABLED:true}
+    base-url: ${AI_BASE_URL:https://api.deepseek.com}
+    api-key: ${DEEPSEEK_API_KEY:}
+    model: ${AI_MODEL:deepseek-chat}
+    # 图片识别用的多模态模型：实测 deepseek-flash 能读图，deepseek-v4-pro 不行
+    vision-model: ${AI_VISION_MODEL:deepseek-flash}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:20}
+    max-tokens: ${AI_MAX_TOKENS:800}
+    vision-max-tokens: ${AI_VISION_MAX_TOKENS:1500}
+    # 价格参考的网页检索（方案 A）：留空则自动只用平台统计口径（方案 C）
+    price-search:
+      enabled: ${AI_PRICE_SEARCH_ENABLED:true}
+      base-url: ${AI_PRICE_SEARCH_BASE_URL:https://api.tavily.com}
+      api-key: ${AI_PRICE_SEARCH_API_KEY:}
+      max-results: ${AI_PRICE_SEARCH_MAX_RESULTS:5}
+
+  # 登录防爆破（SRS 27.2 / 计划书 17.7）：
+  # 同一账号 15 分钟内连续失败 5 次即锁定 10 分钟，锁定期间密码正确也不放行
+  security:
+    login-max-failures: ${LOGIN_MAX_FAILURES:5}
+    login-failure-window-minutes: ${LOGIN_FAILURE_WINDOW_MINUTES:15}
+    login-lock-minutes: ${LOGIN_LOCK_MINUTES:10}
+    # 限流按客户端 IP 分组。X-Forwarded-For 可以被任意客户端伪造，
+    # 所以默认不信任它，只取 remoteAddr；部署在 Nginx 等反向代理后面时才打开，
+    # 并确保 Nginx 用 proxy_set_header X-Forwarded-For $remote_addr 覆盖该头（而不是追加）。
+    rate-limit:
+      trust-proxy-headers: ${RATE_LIMIT_TRUST_PROXY:false}
+      trusted-proxies: ${RATE_LIMIT_TRUSTED_PROXIES:127.0.0.1,::1}
+
+  trade:
+    # 当面退还的宽限期：约定时间过后这么久仍未双确认 → 转管理员处理
+    return-grace-days: ${RETURN_GRACE_DAYS:3}
+    # 退款申请的宽限期：买家发起后这么久卖家仍未处理 → 转管理员处理
+    refund-review-grace-days: ${REFUND_REVIEW_GRACE_DAYS:3}

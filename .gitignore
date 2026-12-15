@@ -1,0 +1,55 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+*.swp
+*.swo
+
+# Java / Gradle
+backend/.gradle/
+backend/build/
+backend/logs/
+*.class
+*.jar
+*.war
+# Gradle wrapper 必须入库
+!backend/gradle/wrapper/gradle-wrapper.jar
+
+# Node
+node_modules/
+frontend/.vite/
+frontend/dist/
+frontend/dist-ssr/
+frontend/coverage/
+*.tsbuildinfo
+
+# Logs
+*.log
+logs/
+
+# Secrets / local config (never commit)
+.env
+.env.*
+application-local.yml
+backend/src/main/resources/application-local.yml
+
+# User uploads: only demo images and their attribution are tracked
+backend/uploads/*
+!backend/uploads/demo-*.jpg
+!backend/uploads/demo-images-sources.*
+
+# perf results
+perf/result*/
+perf/results*/
+
+# local tooling
+.gradle-home/
+.m2-home/
+.codex-*/
+.playwright-mcp/
